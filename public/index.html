@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>COMMAND POST</title>
+<link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="/app.css">
+</head><body>
+<header>
+  <button class="b icon" id="bMenu" aria-label="menu">&#9776;</button>
+  <div class="brand"><b>COMMAND POST</b><span>SYNDICATE TRACKING SYSTEM</span></div>
+  <div id="cnt"></div>
+  <div id="clk"></div>
+  <div id="lnk" class="dot" title="link"></div>
+</header>
+
+<nav id="tb" class="tb">
+  <button class="b" id="bFit">FIT</button>
+  <button class="b" id="bTr">TRAIL 60m</button>
+  <button class="b" id="bLb">LABELS</button>
+  <button class="b" id="bMs">MEASURE</button>
+  <button class="b" id="bRp">REPLAY</button>
+  <button class="b" id="bSn">SOUND</button>
+  <button class="b" id="bNt">NIGHT</button>
+  <button class="b" id="bFs">FULL</button>
+  <span class="sep"></span>
+  <button class="b hot" id="bEx">EXERCISE</button>
+  <button class="b cmd" id="bZn">+ZONE</button>
+  <button class="b mobonly" id="bLg">LOG</button>
+  <span class="grow"></span>
+  <span id="who"></span>
+  <button class="b" id="bOut">LOGOUT</button>
+</nav>
+
+<div id="app">
+  <aside id="units"><h3 id="uh">UNITS <i class="chev">&#9650;</i></h3><div id="ul"></div></aside>
+  <div id="mapw"><div id="map"></div><div id="cur">--</div><div id="toasts"></div></div>
+  <aside id="log"><h3>EVENT LOG <button class="b mobonly xs" id="bLgX">CLOSE</button></h3><ul id="ev"></ul></aside>
+</div>
+
+<footer id="rp"><button class="b" id="rpb">PLAY</button><input type="range" id="sl" step="1"><span id="rtl">--</span>
+  <select id="rate" class="b"><option value="1">x1</option><option value="10" selected>x10</option><option value="60">x60</option><option value="300">x300</option></select></footer>
+
+<!-- ============ EXERCISE DRAWER ============ -->
+<section id="ex" class="drawer" hidden>
+  <div class="dh"><b>EXERCISE</b><button class="b xs" id="exX">CLOSE</button></div>
+  <div class="db">
+
+    <div id="exNone" hidden>
+      <p class="hint">No exercise yet.</p>
+      <div class="cmd">
+        <input id="exName" placeholder="Exercise name (e.g. NIGHT NAV 03)" maxlength="60">
+        <button class="b wide hot" id="exNew">NEW EXERCISE</button>
+      </div>
+    </div>
+
+    <div id="exMain" hidden>
+      <div class="exTitle"><b id="exTitle">--</b> <span id="exState" class="bd">--</span></div>
+      <div class="exMeta"><span id="exTimer">--</span></div>
+      <div class="row2" id="exBtns">
+        <button class="b cmd hot" id="exStart">START</button>
+        <button class="b cmd crit" id="exEnd">END EXERCISE</button>
+        <button class="b" id="exRep">REPORT</button>
+        <button class="b cmd" id="exDel">DELETE</button>
+        <button class="b cmd" id="exAgain">NEW EXERCISE</button>
+      </div>
+
+      <h4>PROGRESS</h4>
+      <div id="exProg"></div>
+
+      <div class="cmd" id="cpForm">
+        <h4>ADD CHECKPOINT</h4>
+        <label>SYNDICATE</label>
+        <select id="cpUnit"></select>
+        <label>NAME (optional)</label>
+        <input id="cpName" placeholder="e.g. BRIDGE" maxlength="30">
+        <label>GEO &nbsp;<small>lat, lon (decimal degrees)</small></label>
+        <div class="two"><input id="cpLat" inputmode="decimal" placeholder="-1.944100"><input id="cpLon" inputmode="decimal" placeholder="30.061900"></div>
+        <label>GRID &nbsp;<small>MGRS</small></label>
+        <input id="cpMgrs" placeholder="36M SC 81216 86445" autocapitalize="characters" spellcheck="false">
+        <div id="cpConv" class="conv">enter geo OR grid - the other fills in</div>
+        <div class="two">
+          <div><label>RADIUS (m)</label><input id="cpRad" inputmode="numeric" placeholder="10"></div>
+          <div><label>DEADLINE (min, optional)</label><input id="cpDl" inputmode="numeric" placeholder="after start"></div>
+        </div>
+        <div class="row2">
+          <button class="b" id="cpPick">PICK ON MAP</button>
+          <button class="b" id="cpHere">USE UNIT POSITION</button>
+        </div>
+        <button class="b wide hot" id="cpAdd">ADD CHECKPOINT</button>
+      </div>
+
+      <h4>CHECKPOINTS</h4>
+      <div id="cpList"></div>
+
+      <h4>RESTRICTED ZONES</h4>
+      <div id="znList"></div>
+      <p class="hint cmd">Add one with +ZONE (top bar), then click the map.</p>
+
+      <details class="cmd">
+        <summary>SCORING &amp; OPTIONS</summary>
+        <label><input type="checkbox" id="optOrdered"> Checkpoints must be done in order</label>
+        <div class="two">
+          <div><label>DEFAULT RADIUS (m)</label><input id="optRad" inputmode="numeric"></div>
+          <div><label>LONG HALT (min)</label><input id="optHalt" inputmode="numeric"></div>
+        </div>
+        <label>SCORE WEIGHTS (any numbers; they are scaled to 100)</label>
+        <div class="four">
+          <div><small>CHECKPTS</small><input id="wCheckpoints" inputmode="numeric"></div>
+          <div><small>TIMELY</small><input id="wTimeliness" inputmode="numeric"></div>
+          <div><small>ROUTE</small><input id="wRoute" inputmode="numeric"></div>
+          <div><small>DISCIPL.</small><input id="wDiscipline" inputmode="numeric"></div>
+        </div>
+        <button class="b wide" id="optSave">SAVE OPTIONS</button>
+      </details>
+    </div>
+
+    <h4>SYNDICATES</h4>
+    <div id="exUnits"></div>
+
+    <h4>PAST EXERCISES</h4>
+    <div id="exPast"><p class="hint">--</p></div>
+  </div>
+</section>
+
+<script src="/vendor/leaflet/leaflet.js"></script>
+<script src="/vendor/mgrs.js"></script>
+<script src="/geo.js"></script>
+<script src="/app.js"></script>
+</body></html>

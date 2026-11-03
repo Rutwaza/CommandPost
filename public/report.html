@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EXERCISE REPORT</title>
+<style>
+:root{--bg:#090d0a;--pn:#0f1711;--ln:#1f3a2a;--tx:#c9e8d0;--dim:#6f8f7a;--ac:#3dff8a;--wn:#ffb020;--cr:#ff3b3b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:13px/1.45 ui-monospace,Consolas,monospace}
+.bar{display:flex;gap:8px;align-items:center;padding:8px 14px;background:var(--pn);border-bottom:1px solid var(--ln);position:sticky;top:0;z-index:5}
+.bar b{color:var(--ac);letter-spacing:3px;margin-right:auto}
+.btn{background:none;border:1px solid var(--ln);color:var(--tx);padding:6px 12px;font:inherit;cursor:pointer;text-decoration:none}
+.btn:hover{border-color:var(--ac);color:var(--ac)}
+main{max-width:980px;margin:0 auto;padding:18px 14px 60px}
+h1{margin:0;font-size:22px;letter-spacing:4px;color:var(--ac)}
+h2{margin:0 0 8px;font-size:15px;letter-spacing:2px}
+h3{margin:18px 0 6px;font-size:11px;letter-spacing:2px;color:var(--dim);border-bottom:1px solid var(--ln);padding-bottom:3px}
+.meta{color:var(--dim);margin:4px 0 14px}
+table{width:100%;border-collapse:collapse;margin:6px 0}
+th,td{border:1px solid var(--ln);padding:5px 7px;text-align:left;vertical-align:top}
+th{color:var(--dim);font-weight:normal;font-size:11px;letter-spacing:1px;background:#ffffff08}
+td.n,th.n{text-align:right}
+.score{font-size:30px;font-weight:bold}
+.A,.B{color:var(--ac)}.C,.D{color:var(--wn)}.E,.F{color:var(--cr)}
+.unit{border:1px solid var(--ln);padding:14px;margin-top:22px;background:var(--pn);border-left:5px solid var(--c)}
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.pill{display:inline-block;padding:1px 7px;border:1px solid;font-size:11px}
+.ok{color:var(--ac)}.miss{color:var(--cr)}
+svg.map{width:100%;height:auto;max-height:420px;background:#000;border:1px solid var(--ln)}
+ul.obs{margin:6px 0 0;padding-left:18px}
+.remarks{min-height:70px;border:1px dashed var(--ln);padding:8px;margin-top:6px;color:var(--tx)}
+.remarks:empty:before{content:"Commander's remarks (click to type, prints with the report)";color:var(--dim)}
+.small{color:var(--dim);font-size:11px}
+.err{color:var(--cr);padding:30px;text-align:center}
+
+@media print{
+  @page{size:A4;margin:12mm}
+  body{background:#fff;color:#000;font-size:11px}
+  .bar{display:none}
+  main{max-width:none;padding:0}
+  h1,.A,.B{color:#000}
+  th{background:#eee;color:#333}
+  th,td{border-color:#999}
+  .unit{background:#fff;border-color:#999;border-left:5px solid var(--c);page-break-before:always;margin-top:0}
+  svg.map{background:#fff;border-color:#999}
+  .remarks{border-color:#999}
+  .ok{color:#060}.miss{color:#a00}.C,.D{color:#850}.E,.F{color:#a00}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+@media (max-width:640px){th,td{padding:4px}.score{font-size:24px}}
+</style></head><body>
+<div class="bar"><b>EXERCISE REPORT</b>
+  <a class="btn" href="/">&larr; MAP</a>
+  <a class="btn" id="csv" href="#">CSV</a>
+  <button class="btn" onclick="window.print()">PRINT / SAVE PDF</button></div>
+<main id="out"><p class="small">Loading...</p></main>
+
+<script>
+(function () {
+  'use strict';
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const hms = (t) => t ? new Date(t * 1000).toISOString().slice(11, 19) + 'Z' : '--';
+  const dt = (t) => t ? new Date(t * 1000).toISOString().slice(0, 16).replace('T', ' ') + 'Z' : '--';
+  const dur = (s) => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return (h ? h + 'h ' : '') + String(m).padStart(2, '0') + 'm ' + String(x).padStart(2, '0') + 's'; };
+  const km = (m) => m >= 1000 ? (m / 1000).toFixed(2) + ' km' : m + ' m';
+
+  const id = new URLSearchParams(location.search).get('id');
+  const out = document.getElementById('out');
+  if (!id) { out.innerHTML = '<p class="err">No exercise selected.</p>'; return; }
+  document.getElementById('csv').href = '/api/exercises/' + encodeURIComponent(id) + '/report.csv';
+
+  function svgMap(u, rep) {
+    const pts = u.track.slice();
+    const cps = u.checkpoints;
+    const all = pts.concat(cps.map((c) => [c.la, c.lo]));
+    rep.exercise.zones.forEach((z) => all.push([z.la, z.lo]));
+    if (!all.length) return '<p class="small">No track data.</p>';
+    const W = 900, H = 420, pad = 40;
+    let minLa = Math.min(...all.map((p) => p[0])), maxLa = Math.max(...all.map((p) => p[0]));
+    let minLo = Math.min(...all.map((p) => p[1])), maxLo = Math.max(...all.map((p) => p[1]));
+    const k = Math.cos(((minLa + maxLa) / 2) * Math.PI / 180);
+    let w = (maxLo - minLo) * k, h = maxLa - minLa;
+    if (w < 1e-4) w = 1e-4; if (h < 1e-4) h = 1e-4;
+    const s = Math.min((W - 2 * pad) / w, (H - 2 * pad) / h);
+    const ox = (W - w * s) / 2, oy = (H - h * s) / 2;
+    const X = (lo) => ox + (lo - minLo) * k * s;
+    const Y = (la) => H - (oy + (la - minLa) * s);
+    const mPerPx = 1 / (s * 111195 * (1 / 1)) ; // degrees->px: s px per degree(lat)
+    const rpx = (m) => Math.max(3, (m / 111195) * s);
+
+    let g = '';
+    rep.exercise.zones.forEach((z) => {
+      g += '<circle cx="' + X(z.lo) + '" cy="' + Y(z.la) + '" r="' + rpx(z.r) + '" fill="#ff3b3b22" stroke="#ff3b3b" stroke-dasharray="5 4"/><text x="' + X(z.lo) + '" y="' + Y(z.la) + '" fill="#ff3b3b" font-size="11" text-anchor="middle">' + esc(z.name) + '</text>';
+    });
+    if (pts.length > 1) g += '<polyline fill="none" stroke="' + u.color + '" stroke-width="2.2" stroke-linejoin="round" points="' + pts.map((p) => X(p[1]).toFixed(1) + ',' + Y(p[0]).toFixed(1)).join(' ') + '"/>';
+    if (pts.length) {
+      g += '<circle cx="' + X(pts[0][1]) + '" cy="' + Y(pts[0][0]) + '" r="5" fill="#000" stroke="' + u.color + '" stroke-width="2"/><text x="' + (X(pts[0][1]) + 8) + '" y="' + (Y(pts[0][0]) - 6) + '" fill="#999" font-size="10">START</text>';
+      const e = pts[pts.length - 1];
+      g += '<rect x="' + (X(e[1]) - 4) + '" y="' + (Y(e[0]) - 4) + '" width="8" height="8" fill="' + u.color + '"/><text x="' + (X(e[1]) + 8) + '" y="' + (Y(e[0]) + 12) + '" fill="#999" font-size="10">END</text>';
+    }
+    cps.forEach((c, i) => {
+      const done = c.status === 'REACHED';
+      g += '<circle cx="' + X(c.lo) + '" cy="' + Y(c.la) + '" r="' + rpx(c.radius) + '" fill="' + (done ? '#3dff8a33' : '#ffffff10') + '" stroke="' + (done ? '#3dff8a' : '#ff3b3b') + '"/>' +
+           '<circle cx="' + X(c.lo) + '" cy="' + Y(c.la) + '" r="9" fill="#000" stroke="' + (done ? '#3dff8a' : '#ff3b3b') + '" stroke-width="2"/>' +
+           '<text x="' + X(c.lo) + '" y="' + (Y(c.la) + 4) + '" fill="' + (done ? '#3dff8a' : '#ff3b3b') + '" font-size="11" font-weight="bold" text-anchor="middle">' + (i + 1) + '</text>';
+    });
+    return '<svg class="map" viewBox="0 0 ' + W + ' ' + H + '" xmlns="http://www.w3.org/2000/svg">' + g +
+      '<text x="12" y="' + (H - 10) + '" fill="#888" font-size="10">N &uarr; &nbsp; scale: ' + km(Math.round(150 / s * 111195)) + ' per 150 px &nbsp; circles = checkpoint radius</text></svg>';
+  }
+
+  function observations(u) {
+    const o = [];
+    const missed = u.checkpoints.filter((c) => c.status === 'MISSED');
+    if (u.total === 0) o.push('No checkpoints were assigned to this syndicate.');
+    else if (!missed.length) o.push('All ' + u.total + ' checkpoints were reached.');
+    else o.push('Missed: ' + missed.map((c) => esc(c.name) + (c.closest != null ? ' (closest approach ' + c.closest + ' m)' : '')).join(', ') + '.');
+    u.checkpoints.filter((c) => c.deadlineMin && c.status === 'REACHED' && c.elapsedS > c.deadlineMin * 60)
+      .forEach((c) => o.push(esc(c.name) + ' reached ' + dur(c.elapsedS - c.deadlineMin * 60) + ' after its deadline.'));
+    u.metrics.zoneHits.forEach((z) => o.push('Entered restricted zone ' + esc(z.zone) + ' ' + z.entries + ' time(s), about ' + Math.round(z.secs / 60) + ' min inside.'));
+    u.metrics.halts.forEach((h) => o.push('Unplanned halt of ' + dur(h.secs) + ' starting ' + hms(h.from) + '.'));
+    if (u.metrics.sos) o.push('SOS was activated ' + u.metrics.sos + ' time(s).');
+    if (u.metrics.gaps.length) o.push('Tracker data gaps totalling ' + dur(u.metrics.gapSecs) + ' (not penalised).');
+    if (u.noData) o.push('No tracking data was received during the exercise.');
+    return o;
+  }
+
+  fetch('/api/exercises/' + encodeURIComponent(id) + '/report', { credentials: 'same-origin' }).then(async (r) => {
+    if (r.status === 401) { location.href = '/login.html'; return; }
+    const rep = await r.json();
+    if (!r.ok) throw new Error(rep.error || 'HTTP ' + r.status);
+    const ex = rep.exercise;
+    const w = ex.weights;
+
+    let html = '<h1>EXERCISE REPORT</h1><div class="meta"><b>' + esc(ex.name) + '</b> &middot; ' + ex.status.toUpperCase() +
+      '<br>Start ' + dt(ex.startedAt) + ' &middot; End ' + (ex.endedAt ? dt(ex.endedAt) : 'still running (provisional)') +
+      ' &middot; Duration ' + dur(ex.durationS) + '<br>Generated ' + dt(rep.generatedAt) + ' &middot; ' + rep.units.length + ' syndicate(s)' +
+      (ex.ordered ? ' &middot; ordered route' : '') + '</div>';
+
+    html += '<h3>RANKING</h3><table><tr><th class="n">#</th><th>SYNDICATE</th><th class="n">SCORE /100</th><th>GRADE</th><th>RATING</th><th class="n">CHECKPOINTS</th><th class="n">DISTANCE</th><th class="n">HALTS</th><th class="n">ZONE HITS</th><th class="n">SOS</th></tr>';
+    rep.units.forEach((u) => {
+      html += '<tr><td class="n">' + u.rank + '</td><td><b style="color:' + u.color + '">&#9632;</b> ' + esc(u.call) + '</td><td class="n"><b>' + u.score.toFixed(1) + '</b></td><td class="' + u.grade + '"><b>' + u.grade + '</b></td><td>' + u.rating + '</td><td class="n">' + u.done + '/' + u.total + '</td><td class="n">' + km(u.metrics.distanceM) +
+        '</td><td class="n">' + u.metrics.halts.length + '</td><td class="n">' + u.metrics.zoneHits.reduce((a, z) => a + z.entries, 0) + '</td><td class="n">' + u.metrics.sos + '</td></tr>';
+    });
+    html += '</table>';
+
+    rep.units.forEach((u) => {
+      html += '<section class="unit" style="--c:' + u.color + '"><div class="head"><div><h2>' + esc(u.call) + ' &mdash; RANK ' + u.rank + ' OF ' + rep.units.length + '</h2><span class="pill ' + u.grade + '">' + u.rating + '</span></div>' +
+        '<div class="score ' + u.grade + '">' + u.score.toFixed(1) + '<span class="small"> / 100 &middot; ' + u.grade + '</span></div></div>';
+
+      html += '<h3>SCORE BREAKDOWN</h3><table><tr><th>COMPONENT</th><th class="n">WEIGHT</th><th class="n">APPLIED</th><th class="n">ACHIEVED</th><th class="n">POINTS</th><th>BASIS</th></tr>';
+      u.breakdown.forEach((b) => {
+        html += '<tr><td>' + esc(b.label) + '</td><td class="n">' + b.weight + '</td><td class="n">' + (b.value === null ? '&ndash;' : b.eff + '%') + '</td><td class="n">' + (b.value === null ? '&ndash;' : Math.round(b.value * 100) + '%') + '</td><td class="n"><b>' + b.points + '</b></td><td class="small">' + esc(b.detail) + '</td></tr>';
+      });
+      html += '<tr><td colspan="4"><b>TOTAL</b></td><td class="n"><b>' + u.score.toFixed(1) + '</b></td><td></td></tr></table>';
+
+      html += '<h3>CHECKPOINTS</h3>';
+      if (!u.checkpoints.length) html += '<p class="small">None assigned.</p>';
+      else {
+        html += '<table><tr><th class="n">#</th><th>NAME</th><th>GRID (MGRS)</th><th class="n">RADIUS</th><th class="n">DEADLINE</th><th>REACHED</th><th class="n">CLOSEST</th><th>RESULT</th></tr>';
+        u.checkpoints.forEach((c, i) => {
+          html += '<tr><td class="n">' + (i + 1) + '</td><td>' + esc(c.name) + '</td><td>' + esc(c.mgrs || '') + '</td><td class="n">' + c.radius + ' m</td><td class="n">' + (c.deadlineMin ? c.deadlineMin + ' min' : '&ndash;') + '</td><td>' +
+            (c.reachedT ? hms(c.reachedT) + ' (+' + dur(c.elapsedS) + ')' : '&ndash;') + '</td><td class="n">' + (c.closest != null ? c.closest + ' m' : '&ndash;') + '</td><td class="' + (c.status === 'REACHED' ? 'ok' : 'miss') + '"><b>' + c.status + '</b></td></tr>';
+        });
+        html += '</table>';
+      }
+
+      html += '<h3>TRACK</h3>' + svgMap(u, rep);
+      html += '<h3>OBSERVATIONS</h3><ul class="obs">' + observations(u).map((x) => '<li>' + x + '</li>').join('') + '</ul>';
+      html += '<h3>COMMANDER\'S REMARKS</h3><div class="remarks" contenteditable="true"></div></section>';
+    });
+
+    html += '<section class="unit" style="--c:#6f8f7a"><h2>SCORING METHOD</h2><p>Each syndicate starts from 0 and earns points from the components below. The weights are scaled to 100 over the components that apply (for example, timeliness only applies when checkpoints have deadlines).</p><table><tr><th>COMPONENT</th><th class="n">WEIGHT</th><th>HOW IT IS MEASURED</th></tr>' +
+      '<tr><td>Checkpoints reached</td><td class="n">' + w.checkpoints + '</td><td>Share of the syndicate\'s checkpoints reached. ' + esc(rep.method.checkpointRule) + (ex.ordered ? ' Checkpoints must be reached in order.' : '') + '</td></tr>' +
+      '<tr><td>Timeliness</td><td class="n">' + w.timeliness + '</td><td>For checkpoints with a deadline: on time = full marks, then fading to zero when more than half the deadline length late; missed = zero.</td></tr>' +
+      '<tr><td>Route efficiency</td><td class="n">' + w.route + '</td><td>Straight-line legs between reached checkpoints divided by the distance actually moved. ' + (rep.method.routeTarget * 100) + '% or better earns full marks.</td></tr>' +
+      '<tr><td>Discipline</td><td class="n">' + w.discipline + '</td><td>Starts at 100: &minus;20 per restricted-zone entry, &minus;2 per minute inside, &minus;10 per unplanned halt longer than ' + ex.haltLimitMin + ' min (resting at a checkpoint is allowed).</td></tr></table>' +
+      '<p class="small">' + esc(rep.method.note) + ' Checkpoint radius for this exercise: ' + ex.defaultRadius + ' m by default. GPS (NEO-6M) is typically accurate to a few metres in the open; results near the radius edge should be judged with that in mind.</p>';
+    if (rep.events.length) {
+      html += '<h3>EVENT TIMELINE</h3><table><tr><th>TIME</th><th>UNIT</th><th>EVENT</th></tr>' +
+        rep.events.map((e) => '<tr><td>' + hms(e.t) + '</td><td>' + esc(e.u || '') + '</td><td>' + esc(e.msg) + '</td></tr>').join('') + '</table>';
+    }
+    html += '</section>';
+    out.innerHTML = html;
+  }).catch((e) => { out.innerHTML = '<p class="err">' + esc(e.message) + '</p>'; });
+})();
+</script></body></html>

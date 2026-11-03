@@ -1,0 +1,23 @@
+# Optional Render "Blueprint". UNTESTED - you can also create the web service by hand in the Render dashboard
+# (Build: npm install   Start: npm start   Health check path: /healthz).
+services:
+  - type: web
+    name: command-post
+    runtime: node
+    plan: starter   # starter = always on (free sleeps after ~15 min idle)
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: USERS
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: FIREBASE_DB_URL
+        value: https://tracker-6c988-default-rtdb.firebaseio.com
+      - key: SERVICE_ACCOUNT_JSON
+        sync: false
+      - key: DEVICE_IDS
+        sync: false

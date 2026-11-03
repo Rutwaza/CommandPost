@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>COMMAND POST - LOGIN</title>
+<style>
+:root{--bg:#090d0a;--pn:#0f1711;--ln:#1f3a2a;--tx:#c9e8d0;--dim:#6f8f7a;--ac:#3dff8a;--cr:#ff3b3b}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--tx);font:14px/1.4 ui-monospace,Consolas,monospace}
+body:after{content:"";position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(transparent 0 2px,rgba(0,0,0,.14) 2px 3px)}
+form{width:min(340px,92vw);background:var(--pn);border:1px solid var(--ln);padding:22px}
+h1{margin:0 0 2px;color:var(--ac);letter-spacing:4px;font-size:18px}
+p{margin:0 0 18px;color:var(--dim);font-size:11px;letter-spacing:2px}
+label{display:block;color:var(--dim);font-size:11px;letter-spacing:2px;margin:12px 0 4px}
+input{width:100%;background:#000;border:1px solid var(--ln);color:var(--tx);padding:10px;font:inherit}
+input:focus{outline:none;border-color:var(--ac)}
+button{width:100%;margin-top:18px;padding:11px;background:none;border:1px solid var(--ac);color:var(--ac);font:inherit;letter-spacing:3px;cursor:pointer}
+button:hover{background:#3dff8a18}
+#msg{min-height:18px;margin-top:12px;color:var(--cr);font-size:12px}
+</style></head><body>
+<form id="f" autocomplete="on">
+  <h1>COMMAND POST</h1><p>AUTHORIZED PERSONNEL ONLY</p>
+  <label for="u">USERNAME</label><input id="u" name="username" autocomplete="username" autocapitalize="off" autofocus required>
+  <label for="p">PASSWORD</label><input id="p" name="password" type="password" autocomplete="current-password" required>
+  <button type="submit">LOG IN</button>
+  <div id="msg"></div>
+</form>
+<script>
+document.getElementById('f').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const msg = document.getElementById('msg');
+  msg.textContent = '';
+  try {
+    const r = await fetch('/api/login', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ user: document.getElementById('u').value.trim(), pass: document.getElementById('p').value }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { msg.textContent = d.error || 'Login failed.'; return; }
+    location.href = '/';
+  } catch (_) { msg.textContent = 'Cannot reach the server.'; }
+});
+</script></body></html>
